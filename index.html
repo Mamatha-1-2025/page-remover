@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF Page Remover</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: #f5f7fa;
+            color: #333;
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding: 20px 0;
+            background-color: #4a6cf7;
+            color: white;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+
+        .upload-section {
+            background-color: white;
+            border-radius: 8px;
+            padding: 30px;
+            margin-bottom: 30px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+            text-align: center;
+        }
+
+        .file-input-wrapper {
+            position: relative;
+            overflow: hidden;
+            display: inline-block;
+        }
+
+        .file-input {
+            position: absolute;
+            left: 0;
+            top: 0;
+            opacity: 0;
+            cursor: pointer;
+            width: 100%;
+            height: 100%;
+        }
+
+        .file-input-label {
+            display: inline-block;
+            padding: 12px 24px;
+            background-color: #4a6cf7;
+            color: white;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+
+        .file-input-label:hover {
+            background-color: #3a5bd9;
+        }
+
+        .file-info {
+            margin-top: 15px;
+            font-size: 0.9rem;
+            color: #666;
+        }
+
+        .pages-section {
+            background-color: white;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 30px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+            display: none;
+        }
+
+        .pages-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .pages-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .page-item {
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            overflow: hidden;
+            position: relative;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .page-item:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .page-item.selected {
+            border: 2px solid #ff4d4d;
+        }
+
+        .page-canvas {
+            width: 100%;
+            height: 200px;
+            object-fit: contain;
+            background-color: #f5f5f5;
+        }
+
+        .page-number {
+            position: absolute;
+            top: 5px;
+            left: 5px;
+            background-color: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 3px 8px;
+            border-radius: 3px;
+            font-size: 0.8rem;
+        }
+
+        .remove-indicator {
+            position: absolute;
+            top: 5px;
+            right: 5px;
+            background-color: #ff4d4d;
+            color: white;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+
+        .page-item.selected .remove-indicator {
+            opacity: 1;
+        }
+
+        .action-buttons {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 1rem;
+            transition: background-color 0.3s;
+        }
+
+        .btn-primary {
+            background-color: #4a6cf7;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background-color: #3a5bd9;
+        }
+
+        .btn-danger {
+            background-color: #ff4d4d;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background-color: #e63939;
+        }
+
+        .btn-success {
+            background-color: #2ecc71;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background-color: #27ae60;
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .spinner {
+            border: 4px solid rgba(0, 0, 0, 0.1);
+            border-radius: 50%;
+            border-top: 4px solid #4a6cf7;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .notification {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            padding: 15px 20px;
+            background-color: #2ecc71;
+            color: white;
+            border-radius: 4px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            transform: translateY(100px);
+            opacity: 0;
+            transition: transform 0.3s, opacity 0.3s;
+        }
+
+        .notification.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        .notification.error {
+            background-color: #ff4d4d;
+        }
+
+        @media (max-width: 768px) {
+            .pages-grid {
+                grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+            }
+            
+            .action-buttons {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>PDF Page Remover</h1>
+            <p class="subtitle">Upload a PDF, select pages to remove, and download the modified document</p>
+        </header>
+
+        <section class="upload-section">
+            <h2>Upload Your PDF</h2>
+            <div class="file-input-wrapper">
+                <input type="file" id="pdf-input" class="file-input" accept=".pdf">
+                <label for="pdf-input" class="file-input-label">Choose PDF File</label>
+            </div>
+            <div class="file-info" id="file-info">No file selected</div>
+        </section>
+
+        <section class="pages-section" id="pages-section">
+            <div class="pages-header">
+                <h2>Select Pages to Remove</h2>
+                <div>
+                    <span id="selected-count">0 pages selected</span>
+                </div>
+            </div>
+            <div class="pages-grid" id="pages-grid"></div>
+            <div class="action-buttons">
+                <button id="select-all-btn" class="btn btn-primary">Select All</button>
+                <button id="deselect-all-btn" class="btn btn-primary">Deselect All</button>
+                <button id="remove-pages-btn" class="btn btn-danger">Remove Selected Pages</button>
+                <button id="download-btn" class="btn btn-success" disabled>Download Modified PDF</button>
+            </div>
+        </section>
+
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p>Processing your PDF...</p>
+        </div>
+    </div>
+
+    <div class="notification" id="notification"></div>
+
+    <script>
+        // Set the worker source for PDF.js
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+        // DOM elements
+        const pdfInput = document.getElementById('pdf-input');
+        const fileInfo = document.getElementById('file-info');
+        const pagesSection = document.getElementById('pages-section');
+        const pagesGrid = document.getElementById('pages-grid');
+        const selectedCount = document.getElementById('selected-count');
+        const selectAllBtn = document.getElementById('select-all-btn');
+        const deselectAllBtn = document.getElementById('deselect-all-btn');
+        const removePagesBtn = document.getElementById('remove-pages-btn');
+        const downloadBtn = document.getElementById('download-btn');
+        const loading = document.getElementById('loading');
+        const notification = document.getElementById('notification');
+
+        // State variables
+        let pdfDoc = null;
+        let selectedPages = new Set();
+        let modifiedPdfBytes = null;
+
+        // Event listeners
+        pdfInput.addEventListener('change', handleFileSelect);
+        selectAllBtn.addEventListener('click', selectAllPages);
+        deselectAllBtn.addEventListener('click', deselectAllPages);
+        removePagesBtn.addEventListener('click', removeSelectedPages);
+        downloadBtn.addEventListener('click', downloadModifiedPdf);
+
+        // Functions
+        function handleFileSelect(e) {
+            const file = e.target.files[0];
+            if (!file || file.type !== 'application/pdf') {
+                showNotification('Please select a valid PDF file', true);
+                return;
+            }
+
+            fileInfo.textContent = `Selected: ${file.name}`;
+            loading.style.display = 'block';
+            
+            const fileReader = new FileReader();
+            fileReader.onload = function() {
+                const typedArray = new Uint8Array(this.result);
+                loadPdf(typedArray);
+            };
+            fileReader.readAsArrayBuffer(file);
+        }
+
+        async function loadPdf(data) {
+            try {
+                pdfDoc = await pdfjsLib.getDocument(data).promise;
+                renderAllPages();
+                pagesSection.style.display = 'block';
+                loading.style.display = 'none';
+                resetState();
+            } catch (error) {
+                console.error('Error loading PDF:', error);
+                showNotification('Error loading PDF file', true);
+                loading.style.display = 'none';
+            }
+        }
+
+        async function renderAllPages() {
+            pagesGrid.innerHTML = '';
+            
+            for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
+                const page = await pdfDoc.getPage(pageNum);
+                const viewport = page.getViewport({ scale: 1 });
+                
+                // Create a container for the page
+                const pageItem = document.createElement('div');
+                pageItem.className = 'page-item';
+                pageItem.dataset.pageNum = pageNum;
+                
+                // Create canvas for rendering
+                const canvas = document.createElement('canvas');
+                canvas.className = 'page-canvas';
+                const context = canvas.getContext('2d');
+                
+                // Set canvas dimensions
+                const scale = Math.min(1.5, 150 / viewport.width);
+                const scaledViewport = page.getViewport({ scale });
+                canvas.height = scaledViewport.height;
+                canvas.width = scaledViewport.width;
+                
+                // Render page
+                const renderContext = {
+                    canvasContext: context,
+                    viewport: scaledViewport
+                };
+                await page.render(renderContext).promise;
+                
+                // Add page number indicator
+                const pageNumber = document.createElement('div');
+                pageNumber.className = 'page-number';
+                pageNumber.textContent = `Page ${pageNum}`;
+                
+                // Add remove indicator
+                const removeIndicator = document.createElement('div');
+                removeIndicator.className = 'remove-indicator';
+                removeIndicator.textContent = '×';
+                
+                // Add elements to page item
+                pageItem.appendChild(canvas);
+                pageItem.appendChild(pageNumber);
+                pageItem.appendChild(removeIndicator);
+                
+                // Add click event to toggle selection
+                pageItem.addEventListener('click', () => togglePageSelection(pageNum));
+                
+                // Add to grid
+                pagesGrid.appendChild(pageItem);
+            }
+        }
+
+        function togglePageSelection(pageNum) {
+            const pageItem = document.querySelector(`.page-item[data-page-num="${pageNum}"]`);
+            
+            if (selectedPages.has(pageNum)) {
+                selectedPages.delete(pageNum);
+                pageItem.classList.remove('selected');
+            } else {
+                selectedPages.add(pageNum);
+                pageItem.classList.add('selected');
+            }
+            
+            updateSelectedCount();
+        }
+
+        function updateSelectedCount() {
+            const count = selectedPages.size;
+            selectedCount.textContent = `${count} page${count !== 1 ? 's' : ''} selected`;
+            downloadBtn.disabled = count === 0 || !modifiedPdfBytes;
+        }
+
+        function selectAllPages() {
+            for (let i = 1; i <= pdfDoc.numPages; i++) {
+                selectedPages.add(i);
+                document.querySelector(`.page-item[data-page-num="${i}"]`).classList.add('selected');
+            }
+            updateSelectedCount();
+        }
+
+        function deselectAllPages() {
+            selectedPages.clear();
+            document.querySelectorAll('.page-item').forEach(item => {
+                item.classList.remove('selected');
+            });
+            updateSelectedCount();
+        }
+
+        async function removeSelectedPages() {
+            if (selectedPages.size === 0) {
+                showNotification('No pages selected for removal', true);
+                return;
+            }
+
+            loading.style.display = 'block';
+            
+            try {
+                // Create a new PDF document
+                const { PDFDocument, rgb } = PDFLib;
+                const pdfBytes = await pdfDoc.getData();
+                const pdfDocModified = await PDFDocument.load(pdfBytes);
+                
+                // Get the total number of pages
+                const totalPages = pdfDocModified.getPageCount();
+                
+                // Remove pages in reverse order to avoid index shifting
+                const pagesToRemove = Array.from(selectedPages).sort((a, b) => b - a);
+                for (const pageNum of pagesToRemove) {
+                    // PDFLib uses 0-based indexing
+                    pdfDocModified.removePage(pageNum - 1);
+                }
+                
+                // Save the modified PDF
+                modifiedPdfBytes = await pdfDocModified.save();
+                
+                // Update UI
+                loading.style.display = 'none';
+                downloadBtn.disabled = false;
+                
+                // Show success message
+                const removedCount = pagesToRemove.length;
+                showNotification(`Successfully removed ${removedCount} page${removedCount !== 1 ? 's' : ''}`);
+                
+                // Reload the PDF to show the modified version
+                const modifiedTypedArray = new Uint8Array(modifiedPdfBytes);
+                pdfDoc = await pdfjsLib.getDocument(modifiedTypedArray).promise;
+                renderAllPages();
+                resetState();
+                
+            } catch (error) {
+                console.error('Error removing pages:', error);
+                showNotification('Error removing pages from PDF', true);
+                loading.style.display = 'none';
+            }
+        }
+
+        function downloadModifiedPdf() {
+            if (!modifiedPdfBytes) {
+                showNotification('No modified PDF to download', true);
+                return;
+            }
+            
+            const blob = new Blob([modifiedPdfBytes], { type: 'application/pdf' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'modified-document.pdf';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            showNotification('PDF downloaded successfully');
+        }
+
+        function resetState() {
+            selectedPages.clear();
+            updateSelectedCount();
+        }
+
+        function showNotification(message, isError = false) {
+            notification.textContent = message;
+            notification.classList.toggle('error', isError);
+            notification.classList.add('show');
+            
+            setTimeout(() => {
+                notification.classList.remove('show');
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
